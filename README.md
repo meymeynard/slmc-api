@@ -16,7 +16,7 @@ FastAPI REST API, Python client, and CLI wrapper for the [St. Luke's Medical Cen
 from slmc_api import SLMCClient
 
 client = SLMCClient()
-result = client.search_doctors(first_name="Kristine", hospital="BOTH", size=20)
+result = client.search_doctors(first_name="Juan Dela Cruz", hospital="BOTH", size=20)
 print(f"Total matches: {result.total}")
 for doc in result.doctors:
     print(doc.full_name, doc.specializations)
@@ -26,7 +26,7 @@ for doc in result.doctors:
 
 ```bash
 # Search by name
-python3 -m slmc_api search --first-name Kristine --size 20
+python3 -m slmc_api search --first-name Juan --last-name "Dela Cruz" --size 20
 
 # Search by surname
 python3 -m slmc_api search --last-name Dee
@@ -62,7 +62,7 @@ python3 -m slmc_api metadata
 Example:
 
 ```bash
-curl "http://127.0.0.1:8000/doctors?first_name=Kristine&size=10"
+curl "http://127.0.0.1:8000/doctors?first_name=Juan&last_name=Dela+Cruz&size=10"
 ```
 
 ## Running Tests
