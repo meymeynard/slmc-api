@@ -64,6 +64,26 @@ class DirectoryMetadataSchema(BaseModel):
     leave_statuses: dict[str, str]
 
 
+class DoctorSearchRequestSchema(BaseModel):
+    last_name: str = Field(default="", description="Doctor's surname or numeric code")
+    first_name: str = Field(default="", description="Doctor's first name")
+    specialty: str = Field(default="", description="Specialty code (see /metadata/specialties)")
+    sub_specialty: str = Field(
+        default="", description="Sub-specialty name (see /metadata/sub-specialties)"
+    )
+    hmo: str = Field(default="", description="HMO code (see /metadata/hmos)")
+    hospital: Literal["BOTH", "QC", "GC", "TEL", "COVID"] = Field(
+        default="BOTH", description="Hospital location filter"
+    )
+    leave: Literal["0", "1", "2"] = Field(
+        default="0", description="0=All, 1=On Leave, 2=On Board"
+    )
+    page: int = Field(default=0, ge=0, description="0-based page index")
+    size: int = Field(default=20, ge=1, description="Results per page")
+    all: bool = Field(default=False, description="Auto-paginate all results up to max_results")
+    max_results: int = Field(default=200, ge=1, description="Maximum results when all=true")
+
+
 class HealthResponseSchema(BaseModel):
     status: str = Field(..., examples=["ok"])
     endpoints: list[str]
@@ -86,16 +106,31 @@ app.add_middleware(
 )
 
 
+@app.get("/", response_model=HealthResponseSchema, tags=["System"])
 @app.get("/health", response_model=HealthResponseSchema, tags=["System"])
 def get_health() -> HealthResponseSchema:
-    """Health check endpoint."""
+    """Service info and health check endpoint."""
     return HealthResponseSchema(
         status="ok",
-        endpoints=["/health", "/metadata", "/doctors", "/docs", "/redoc", "/openapi.json"],
+        endpoints=[
+            "/",
+            "/health",
+            "/metadata",
+            "/metadata/specialties",
+            "/metadata/sub-specialties",
+            "/metadata/hmos",
+            "/metadata/hospitals",
+            "/doctors",
+            "/doctors/search",
+            "/doctors/{doctor_code}",
+            "/docs",
+            "/redoc",
+            "/openapi.json",
+        ],
     )
 
 
-@app.get("/metadata", response_model=DirectoryMetadataSchema, tags=["Directory"])
+@app.get("/metadata", response_model=DirectoryMetadataSchema, tags=["Metadata"])
 def get_metadata() -> dict:
     """Fetch available specialties, sub-specialties, HMOs, hospitals, and leave statuses."""
     try:
@@ -104,25 +139,76 @@ def get_metadata() -> dict:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 
 
-@app.get("/doctors", response_model=SearchResponseSchema, tags=["Doctors"])
-def search_doctors(
-    last_name: str = Query(default="", description="Doctor's surname or numeric code"),
-    first_name: str = Query(default="", description="Doctor's first name"),
-    specialty: str = Query(default="", description="Specialty code (see /metadata)"),
-    sub_specialty: str = Query(default="", description="Sub-specialty name (see /metadata)"),
-    hmo: str = Query(default="", description="HMO code (see /metadata)"),
-    hospital: Literal["BOTH", "QC", "GC", "TEL", "COVID"] = Query(
-        default="BOTH", description="Hospital location filter"
-    ),
-    leave: Literal["0", "1", "2"] = Query(
-        default="0", description="0=All, 1=On Leave, 2=On Board"
-    ),
-    page: int = Query(default=0, ge=0, description="0-based page index"),
-    size: int = Query(default=20, ge=1, description="Results per page"),
-    all: bool = Query(default=False, description="Auto-paginate all results up to max_results"),
-    max_results: int = Query(default=200, ge=1, description="Maximum results when all=true"),
+@app.get("/metadata/specialties", response_model=dict[str, str], tags=["Metadata"])
+def get_specialties() -> dict[str, str]:
+    """Fetch available specialization codes and labels."""
+    try:
+        return _get_client().get_metadata().specialties
+    except SLMCError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.get(
+    "/metadata/sub-specialties",
+    response_model=dict[str, list[str]],
+    tags=["Metadata"],
+)
+def get_sub_specialties(
+    specialty: str = Query(default="", description="Optional specialty code filter (e.g. PEDIA)"),
+) -> dict[str, list[str]]:
+    """Fetch available sub-specialties, optionally filtered by specialty code."""
+    try:
+        subs = _get_client().get_metadata().sub_specialties
+    except SLMCError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    if specialty:
+        key = specialty.strip().upper()
+        return {key: subs.get(key, [])}
+    return subs
+
+
+@app.get(
+    "/metadata/hmos",
+    response_model=dict[str, list[HMOEntrySchema]],
+    tags=["Metadata"],
+)
+def get_hmos(
+    hospital: str = Query(default="", description="Optional hospital filter (e.g. QC, GC)"),
 ) -> dict:
-    """Search the SLMC Doctors Directory."""
+    """Fetch accredited HMOs, optionally filtered by hospital branch."""
+    try:
+        hmos = _get_client().get_metadata().hmos
+    except SLMCError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    if hospital:
+        key = hospital.strip().upper()
+        return {key: hmos.get(key, [])}
+    return hmos
+
+
+@app.get("/metadata/hospitals", response_model=dict[str, str], tags=["Metadata"])
+def get_hospitals() -> dict[str, str]:
+    """Fetch available hospital branch codes and labels."""
+    try:
+        return _get_client().get_metadata().hospitals
+    except SLMCError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+def _execute_doctor_search(
+    *,
+    last_name: str,
+    first_name: str,
+    specialty: str,
+    sub_specialty: str,
+    hmo: str,
+    hospital: str,
+    leave: str,
+    page: int,
+    size: int,
+    fetch_all: bool,
+    max_results: int,
+) -> dict:
     client = _get_client()
     common_kwargs = {
         "last_name": last_name,
@@ -134,7 +220,7 @@ def search_doctors(
         "leave": leave,
     }
     try:
-        if all:
+        if fetch_all:
             doctors = list(
                 client.iter_doctors(
                     **common_kwargs,
@@ -152,6 +238,76 @@ def search_doctors(
         return client.search_doctors(**common_kwargs, page=page, size=size).to_dict()
     except SLMCError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.get("/doctors", response_model=SearchResponseSchema, tags=["Doctors"])
+def search_doctors(
+    last_name: str = Query(default="", description="Doctor's surname or numeric code"),
+    first_name: str = Query(default="", description="Doctor's first name"),
+    specialty: str = Query(default="", description="Specialty code (see /metadata/specialties)"),
+    sub_specialty: str = Query(
+        default="", description="Sub-specialty name (see /metadata/sub-specialties)"
+    ),
+    hmo: str = Query(default="", description="HMO code (see /metadata/hmos)"),
+    hospital: Literal["BOTH", "QC", "GC", "TEL", "COVID"] = Query(
+        default="BOTH", description="Hospital location filter"
+    ),
+    leave: Literal["0", "1", "2"] = Query(
+        default="0", description="0=All, 1=On Leave, 2=On Board"
+    ),
+    page: int = Query(default=0, ge=0, description="0-based page index"),
+    size: int = Query(default=20, ge=1, description="Results per page"),
+    all: bool = Query(default=False, description="Auto-paginate all results up to max_results"),
+    max_results: int = Query(default=200, ge=1, description="Maximum results when all=true"),
+) -> dict:
+    """Search the SLMC Doctors Directory using query parameters."""
+    return _execute_doctor_search(
+        last_name=last_name,
+        first_name=first_name,
+        specialty=specialty,
+        sub_specialty=sub_specialty,
+        hmo=hmo,
+        hospital=hospital,
+        leave=leave,
+        page=page,
+        size=size,
+        fetch_all=all,
+        max_results=max_results,
+    )
+
+
+@app.post("/doctors/search", response_model=SearchResponseSchema, tags=["Doctors"])
+def search_doctors_post(body: DoctorSearchRequestSchema) -> dict:
+    """Search the SLMC Doctors Directory using a JSON request body."""
+    return _execute_doctor_search(
+        last_name=body.last_name,
+        first_name=body.first_name,
+        specialty=body.specialty,
+        sub_specialty=body.sub_specialty,
+        hmo=body.hmo,
+        hospital=body.hospital,
+        leave=body.leave,
+        page=body.page,
+        size=body.size,
+        fetch_all=body.all,
+        max_results=body.max_results,
+    )
+
+
+@app.get("/doctors/{doctor_code}", response_model=DoctorSchema, tags=["Doctors"])
+def get_doctor_by_code(doctor_code: str) -> dict:
+    """Look up a single doctor by their numeric SLMC doctor code."""
+    try:
+        result = _get_client().search_doctors(last_name=doctor_code, size=10)
+    except SLMCError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+    for doc in result.doctors:
+        if doc.doctor_code == doctor_code:
+            return doc.to_dict()
+    if result.doctors:
+        return result.doctors[0].to_dict()
+    raise HTTPException(status_code=404, detail=f"Doctor code {doctor_code!r} not found")
 
 
 def run_server(host: str = "127.0.0.1", port: int = 8000) -> None:

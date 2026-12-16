@@ -12,8 +12,30 @@
           "System"
         ],
         "summary": "Get Health",
-        "description": "Health check endpoint.",
+        "description": "Service info and health check endpoint.",
         "operationId": "get_health_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponseSchema"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/": {
+      "get": {
+        "tags": [
+          "System"
+        ],
+        "summary": "Get Health",
+        "description": "Service info and health check endpoint.",
+        "operationId": "get_health__get",
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -31,7 +53,7 @@
     "/metadata": {
       "get": {
         "tags": [
-          "Directory"
+          "Metadata"
         ],
         "summary": "Get Metadata",
         "description": "Fetch available specialties, sub-specialties, HMOs, hospitals, and leave statuses.",
@@ -50,13 +72,171 @@
         }
       }
     },
+    "/metadata/specialties": {
+      "get": {
+        "tags": [
+          "Metadata"
+        ],
+        "summary": "Get Specialties",
+        "description": "Fetch available specialization codes and labels.",
+        "operationId": "get_specialties_metadata_specialties_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "type": "object",
+                  "title": "Response Get Specialties Metadata Specialties Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/metadata/sub-specialties": {
+      "get": {
+        "tags": [
+          "Metadata"
+        ],
+        "summary": "Get Sub Specialties",
+        "description": "Fetch available sub-specialties, optionally filtered by specialty code.",
+        "operationId": "get_sub_specialties_metadata_sub_specialties_get",
+        "parameters": [
+          {
+            "name": "specialty",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Optional specialty code filter (e.g. PEDIA)",
+              "default": "",
+              "title": "Specialty"
+            },
+            "description": "Optional specialty code filter (e.g. PEDIA)"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "title": "Response Get Sub Specialties Metadata Sub Specialties Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/metadata/hmos": {
+      "get": {
+        "tags": [
+          "Metadata"
+        ],
+        "summary": "Get Hmos",
+        "description": "Fetch accredited HMOs, optionally filtered by hospital branch.",
+        "operationId": "get_hmos_metadata_hmos_get",
+        "parameters": [
+          {
+            "name": "hospital",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Optional hospital filter (e.g. QC, GC)",
+              "default": "",
+              "title": "Hospital"
+            },
+            "description": "Optional hospital filter (e.g. QC, GC)"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/HMOEntrySchema"
+                    }
+                  },
+                  "title": "Response Get Hmos Metadata Hmos Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/metadata/hospitals": {
+      "get": {
+        "tags": [
+          "Metadata"
+        ],
+        "summary": "Get Hospitals",
+        "description": "Fetch available hospital branch codes and labels.",
+        "operationId": "get_hospitals_metadata_hospitals_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "type": "object",
+                  "title": "Response Get Hospitals Metadata Hospitals Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/doctors": {
       "get": {
         "tags": [
           "Doctors"
         ],
         "summary": "Search Doctors",
-        "description": "Search the SLMC Doctors Directory.",
+        "description": "Search the SLMC Doctors Directory using query parameters.",
         "operationId": "search_doctors_doctors_get",
         "parameters": [
           {
@@ -89,11 +269,11 @@
             "required": false,
             "schema": {
               "type": "string",
-              "description": "Specialty code (see /metadata)",
+              "description": "Specialty code (see /metadata/specialties)",
               "default": "",
               "title": "Specialty"
             },
-            "description": "Specialty code (see /metadata)"
+            "description": "Specialty code (see /metadata/specialties)"
           },
           {
             "name": "sub_specialty",
@@ -101,11 +281,11 @@
             "required": false,
             "schema": {
               "type": "string",
-              "description": "Sub-specialty name (see /metadata)",
+              "description": "Sub-specialty name (see /metadata/sub-specialties)",
               "default": "",
               "title": "Sub Specialty"
             },
-            "description": "Sub-specialty name (see /metadata)"
+            "description": "Sub-specialty name (see /metadata/sub-specialties)"
           },
           {
             "name": "hmo",
@@ -113,11 +293,11 @@
             "required": false,
             "schema": {
               "type": "string",
-              "description": "HMO code (see /metadata)",
+              "description": "HMO code (see /metadata/hmos)",
               "default": "",
               "title": "Hmo"
             },
-            "description": "HMO code (see /metadata)"
+            "description": "HMO code (see /metadata/hmos)"
           },
           {
             "name": "hospital",
@@ -214,6 +394,91 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SearchResponseSchema"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/doctors/search": {
+      "post": {
+        "tags": [
+          "Doctors"
+        ],
+        "summary": "Search Doctors Post",
+        "description": "Search the SLMC Doctors Directory using a JSON request body.",
+        "operationId": "search_doctors_post_doctors_search_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DoctorSearchRequestSchema"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchResponseSchema"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/doctors/{doctor_code}": {
+      "get": {
+        "tags": [
+          "Doctors"
+        ],
+        "summary": "Get Doctor By Code",
+        "description": "Look up a single doctor by their numeric SLMC doctor code.",
+        "operationId": "get_doctor_by_code_doctors__doctor_code__get",
+        "parameters": [
+          {
+            "name": "doctor_code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Doctor Code"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DoctorSchema"
                 }
               }
             }
@@ -447,6 +712,93 @@
           "full_name"
         ],
         "title": "DoctorSchema"
+      },
+      "DoctorSearchRequestSchema": {
+        "properties": {
+          "last_name": {
+            "type": "string",
+            "title": "Last Name",
+            "description": "Doctor's surname or numeric code",
+            "default": ""
+          },
+          "first_name": {
+            "type": "string",
+            "title": "First Name",
+            "description": "Doctor's first name",
+            "default": ""
+          },
+          "specialty": {
+            "type": "string",
+            "title": "Specialty",
+            "description": "Specialty code (see /metadata/specialties)",
+            "default": ""
+          },
+          "sub_specialty": {
+            "type": "string",
+            "title": "Sub Specialty",
+            "description": "Sub-specialty name (see /metadata/sub-specialties)",
+            "default": ""
+          },
+          "hmo": {
+            "type": "string",
+            "title": "Hmo",
+            "description": "HMO code (see /metadata/hmos)",
+            "default": ""
+          },
+          "hospital": {
+            "type": "string",
+            "enum": [
+              "BOTH",
+              "QC",
+              "GC",
+              "TEL",
+              "COVID"
+            ],
+            "title": "Hospital",
+            "description": "Hospital location filter",
+            "default": "BOTH"
+          },
+          "leave": {
+            "type": "string",
+            "enum": [
+              "0",
+              "1",
+              "2"
+            ],
+            "title": "Leave",
+            "description": "0=All, 1=On Leave, 2=On Board",
+            "default": "0"
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Page",
+            "description": "0-based page index",
+            "default": 0
+          },
+          "size": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Size",
+            "description": "Results per page",
+            "default": 20
+          },
+          "all": {
+            "type": "boolean",
+            "title": "All",
+            "description": "Auto-paginate all results up to max_results",
+            "default": false
+          },
+          "max_results": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Max Results",
+            "description": "Maximum results when all=true",
+            "default": 200
+          }
+        },
+        "type": "object",
+        "title": "DoctorSearchRequestSchema"
       },
       "HMOEntrySchema": {
         "properties": {

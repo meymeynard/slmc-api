@@ -26,9 +26,19 @@ class FastAPIServerTestCase(unittest.TestCase):
         self.assertEqual(resp.status_code, 200)
         spec = resp.json()
         self.assertTrue(spec["openapi"].startswith("3."))
-        self.assertIn("/doctors", spec["paths"])
-        self.assertIn("/metadata", spec["paths"])
-        self.assertIn("/health", spec["paths"])
+        for expected_path in (
+            "/",
+            "/health",
+            "/metadata",
+            "/metadata/specialties",
+            "/metadata/sub-specialties",
+            "/metadata/hmos",
+            "/metadata/hospitals",
+            "/doctors",
+            "/doctors/search",
+            "/doctors/{doctor_code}",
+        ):
+            self.assertIn(expected_path, spec["paths"])
 
     def test_swagger_ui_docs(self) -> None:
         resp = self.client.get("/docs")
