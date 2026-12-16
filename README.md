@@ -71,6 +71,17 @@ curl "http://127.0.0.1:8000/doctors?first_name=Juan&last_name=Dela+Cruz&size=10"
 .venv/bin/python -m unittest discover -s tests -v
 ```
 
+## Docker
+
+```bash
+# Build and run with Docker Compose
+docker compose up --build
+
+# Or build and run directly with Docker
+docker build -t slmc-doctors-api .
+docker run --rm -p 8000:8000 slmc-doctors-api
+```
+
 ## Disclaimer
 
 This project was created using Antigravity. It is an unofficial wrapper and is not affiliated with or endorsed by St. Luke's Medical Center.
