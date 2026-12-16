@@ -1,0 +1,607 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "SLMC Doctors Directory API",
+    "description": "FastAPI wrapper for the St. Luke's Medical Center Doctors Directory (https://doctorsdirectory.stlukesmedicalcenter.com.ph/index.html).",
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/health": {
+      "get": {
+        "tags": [
+          "System"
+        ],
+        "summary": "Get Health",
+        "description": "Health check endpoint.",
+        "operationId": "get_health_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponseSchema"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/metadata": {
+      "get": {
+        "tags": [
+          "Directory"
+        ],
+        "summary": "Get Metadata",
+        "description": "Fetch available specialties, sub-specialties, HMOs, hospitals, and leave statuses.",
+        "operationId": "get_metadata_metadata_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DirectoryMetadataSchema"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/doctors": {
+      "get": {
+        "tags": [
+          "Doctors"
+        ],
+        "summary": "Search Doctors",
+        "description": "Search the SLMC Doctors Directory.",
+        "operationId": "search_doctors_doctors_get",
+        "parameters": [
+          {
+            "name": "last_name",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Doctor's surname or numeric code",
+              "default": "",
+              "title": "Last Name"
+            },
+            "description": "Doctor's surname or numeric code"
+          },
+          {
+            "name": "first_name",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Doctor's first name",
+              "default": "",
+              "title": "First Name"
+            },
+            "description": "Doctor's first name"
+          },
+          {
+            "name": "specialty",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Specialty code (see /metadata)",
+              "default": "",
+              "title": "Specialty"
+            },
+            "description": "Specialty code (see /metadata)"
+          },
+          {
+            "name": "sub_specialty",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Sub-specialty name (see /metadata)",
+              "default": "",
+              "title": "Sub Specialty"
+            },
+            "description": "Sub-specialty name (see /metadata)"
+          },
+          {
+            "name": "hmo",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "HMO code (see /metadata)",
+              "default": "",
+              "title": "Hmo"
+            },
+            "description": "HMO code (see /metadata)"
+          },
+          {
+            "name": "hospital",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "BOTH",
+                "QC",
+                "GC",
+                "TEL",
+                "COVID"
+              ],
+              "type": "string",
+              "description": "Hospital location filter",
+              "default": "BOTH",
+              "title": "Hospital"
+            },
+            "description": "Hospital location filter"
+          },
+          {
+            "name": "leave",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "0",
+                "1",
+                "2"
+              ],
+              "type": "string",
+              "description": "0=All, 1=On Leave, 2=On Board",
+              "default": "0",
+              "title": "Leave"
+            },
+            "description": "0=All, 1=On Leave, 2=On Board"
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "0-based page index",
+              "default": 0,
+              "title": "Page"
+            },
+            "description": "0-based page index"
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Results per page",
+              "default": 20,
+              "title": "Size"
+            },
+            "description": "Results per page"
+          },
+          {
+            "name": "all",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Auto-paginate all results up to max_results",
+              "default": false,
+              "title": "All"
+            },
+            "description": "Auto-paginate all results up to max_results"
+          },
+          {
+            "name": "max_results",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Maximum results when all=true",
+              "default": 200,
+              "title": "Max Results"
+            },
+            "description": "Maximum results when all=true"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchResponseSchema"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ClinicScheduleSchema": {
+        "properties": {
+          "location": {
+            "type": "string",
+            "title": "Location",
+            "examples": [
+              "Quezon City"
+            ]
+          },
+          "room": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Room",
+            "examples": [
+              "MAB 523"
+            ]
+          },
+          "schedule": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Schedule",
+            "examples": [
+              [
+                "Mon 03:00 PM - 05:00 PM"
+              ]
+            ]
+          },
+          "office_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Office Number",
+            "examples": [
+              "8-7230101 L6523"
+            ]
+          },
+          "secretary_contact": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Secretary Contact",
+            "examples": [
+              "+639178588264"
+            ]
+          },
+          "appointment_contact": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Appointment Contact"
+          },
+          "extra": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Extra"
+          }
+        },
+        "type": "object",
+        "required": [
+          "location"
+        ],
+        "title": "ClinicScheduleSchema"
+      },
+      "DirectoryMetadataSchema": {
+        "properties": {
+          "specialties": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Specialties"
+          },
+          "sub_specialties": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "type": "object",
+            "title": "Sub Specialties"
+          },
+          "hmos": {
+            "additionalProperties": {
+              "items": {
+                "$ref": "#/components/schemas/HMOEntrySchema"
+              },
+              "type": "array"
+            },
+            "type": "object",
+            "title": "Hmos"
+          },
+          "hospitals": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Hospitals"
+          },
+          "leave_statuses": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Leave Statuses"
+          }
+        },
+        "type": "object",
+        "required": [
+          "specialties",
+          "sub_specialties",
+          "hmos",
+          "hospitals",
+          "leave_statuses"
+        ],
+        "title": "DirectoryMetadataSchema"
+      },
+      "DoctorSchema": {
+        "properties": {
+          "doctor_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Doctor Code",
+            "examples": [
+              "1008"
+            ]
+          },
+          "first_name": {
+            "type": "string",
+            "title": "First Name",
+            "examples": [
+              "LORNA RAMOS"
+            ]
+          },
+          "last_name": {
+            "type": "string",
+            "title": "Last Name",
+            "examples": [
+              "ABAD"
+            ]
+          },
+          "full_name": {
+            "type": "string",
+            "title": "Full Name",
+            "examples": [
+              "LORNA RAMOS ABAD"
+            ]
+          },
+          "specializations": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Specializations",
+            "examples": [
+              [
+                "PEDIATRICS-PEDIATRIC ENDOCRINOLOGY"
+              ]
+            ]
+          },
+          "hmos": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Hmos"
+          },
+          "schedules": {
+            "items": {
+              "$ref": "#/components/schemas/ClinicScheduleSchema"
+            },
+            "type": "array",
+            "title": "Schedules"
+          }
+        },
+        "type": "object",
+        "required": [
+          "first_name",
+          "last_name",
+          "full_name"
+        ],
+        "title": "DoctorSchema"
+      },
+      "HMOEntrySchema": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "name"
+        ],
+        "title": "HMOEntrySchema"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "HealthResponseSchema": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "title": "Status",
+            "examples": [
+              "ok"
+            ]
+          },
+          "endpoints": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Endpoints"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "endpoints"
+        ],
+        "title": "HealthResponseSchema"
+      },
+      "SearchResponseSchema": {
+        "properties": {
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "examples": [
+              1
+            ]
+          },
+          "page": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page",
+            "examples": [
+              0
+            ]
+          },
+          "size": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Size",
+            "examples": [
+              20
+            ]
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count",
+            "examples": [
+              1
+            ]
+          },
+          "doctors": {
+            "items": {
+              "$ref": "#/components/schemas/DoctorSchema"
+            },
+            "type": "array",
+            "title": "Doctors"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "count"
+        ],
+        "title": "SearchResponseSchema"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      }
+    }
+  }
+}
